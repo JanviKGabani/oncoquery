@@ -14,6 +14,7 @@ target-version = ["py311"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+extend-exclude = ["notebooks"]  # exploratory notebooks; package code is linted
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM"]
@@ -21,3 +22,6 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "SIM"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff.lint.per-file-ignores]
+"app/Home.py" = ["N999"]  # Streamlit convention for the entry page name

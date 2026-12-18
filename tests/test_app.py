@@ -1,0 +1,71 @@
+"""Smoke tests for the Streamlit pages using Streamlit's AppTest (no browser, no API key)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pandas as pd
+import pytest
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+from oncoquery import evals
+
+PAGES = Path(__file__).resolve().parent.parent / "app" / "pages"
+
+
+@pytest.fixture(autouse=True)
+def no_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+
+@pytest.mark.parametrize("page", ["ask", "readiness", "how_to_use", "about", "evaluation"])
+def test_page_renders_without_errors(page: str) -> None:
+    at = AppTest.from_file(str(PAGES / f"{page}.py"), default_timeout=60).run()
+    assert not at.exception, at.exception
+
+
+def test_ask_without_key_explains_instead_of_answering() -> None:
+    at = AppTest.from_file(str(PAGES / "ask.py"), default_timeout=60).run()
+    at.text_input(key="question").set_value("What was the no-show rate last month?")
+    at.button[0].click().run()  # the form's Ask button
+    texts = " ".join(i.value for i in at.info)
+    assert "Live answers are turned off" in texts
+
+
+def test_evaluation_page_reads_saved_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test-only run files in a temp folder; real results are never touched."""
+    questions = evals.load_questions()
+
+    def fake_run(config: str, passed_every: int) -> Path:
+        rows = [
+            {
+                "run_id": f"20260101_000000_{config}",
+                "config": config,
+                "model": "test",
+                "question_id": q.id,
+                "category": q.category,
+                "question": q.question,
+                "pass_if": q.pass_if,
+                "passed": i % passed_every != 0,
+                "status": "answered",
+                "flagged": False,
+                "failure_category": "" if i % passed_every else "wrong_join",
+                "generated_sql": "",
+                "input_tokens": 1,
+                "output_tokens": 1,
+            }
+            for i, q in enumerate(questions)
+        ]
+        path = tmp_path / f"20260101_000000_{config}.csv"
+        pd.DataFrame(rows).to_csv(path, index=False)
+        return path
+
+    files = {"semantic": [fake_run("semantic", 10)], "no_semantic": [fake_run("no_semantic", 3)]}
+    monkeypatch.setattr(evals, "list_runs", lambda name=None, results_dir=None: files[name])
+    st.cache_data.clear()  # the page caches loaded runs; drop any from earlier tests
+
+    at = AppTest.from_file(str(PAGES / "evaluation.py"), default_timeout=60).run()
+    assert not at.exception, at.exception
+    accuracies = [m.value for m in at.metric if m.label == "Accuracy"]
+    assert accuracies == ["90%", "66%"]  # 45/50 and 33/50 from the fixture above

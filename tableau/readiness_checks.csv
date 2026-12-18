@@ -1,0 +1,32 @@
+key,table,severity,title,rows_affected,pct_of_table,examples,affects
+appt_pk_duplicates,infusion_appointments,blocker,Duplicate appointment_id values,0,0.0,,every appointment count
+appt_undefined_status,infusion_appointments,blocker,Status codes that are not documented,40,0.52,"APT000040, APT000125, APT000167","no-show rate, completion counts, utilization"
+appt_unknown_clinic_name,infusion_appointments,blocker,clinic_name values that don't match the clinics table,250,3.22,"APT000040, APT000042, APT000067",anything grouped by clinic or site; chair utilization
+appt_completed_missing_check_in,infusion_appointments,blocker,Completed appointments with no check-in time,263,3.39,"APT000038, APT000041, APT000089",average infusion wait time
+appt_check_in_after_chair_start,infusion_appointments,blocker,Check-in recorded after the chair start (negative wait),63,0.81,"APT000071, APT000118, APT000421",average infusion wait time
+appt_completed_missing_chair_times,infusion_appointments,blocker,Completed appointments with no chair start or chair end,0,0.0,,"wait time, chair utilization"
+appt_chair_end_before_start,infusion_appointments,blocker,Chair end before chair start,0,0.0,,chair utilization
+appt_times_on_not_completed,infusion_appointments,warning,Non-completed appointments that still have workflow timestamps,40,0.52,"APT000040, APT000125, APT000167",how to classify a visit that started but has a non-completed status
+appt_check_in_far_from_schedule,infusion_appointments,warning,Check-in more than 2 hours before or after the scheduled time,0,0.0,,"on-time arrival, wait time"
+appt_long_wait,infusion_appointments,info,Waits (check-in to chair start) over 3 hours,4,0.05,"APT003293, APT004586, APT006316",average wait time (outliers)
+appt_unknown_patient,infusion_appointments,blocker,patient_id not found in patients,0,0.0,,any patient-level metric
+appt_after_death,infusion_appointments,warning,Appointments scheduled after the patient's recorded death date,0,0.0,,trust in the patient master data
+appt_bad_reschedule_link,infusion_appointments,warning,rescheduled_from_id pointing to a missing or non-rescheduled appointment,0,0.0,,"reschedule chains, double counting of visits"
+appt_weekend,infusion_appointments,info,Appointments scheduled on a weekend,0,0.0,,per-weekday metrics
+order_exact_duplicate_rows,pharmacy_orders,blocker,Exact duplicate order rows (extra copies),384,1.96,"ORD0000792, ORD0001876, ORD0004975","order counts, pharmacy turnaround averages"
+order_unknown_appointment,pharmacy_orders,blocker,appointment_id not found in infusion_appointments,0,0.0,,"orders per visit, turnaround by clinic"
+order_patient_mismatch,pharmacy_orders,blocker,Order patient_id differs from its appointment's patient_id,0,0.0,,patient-level medication history
+order_undefined_status,pharmacy_orders,blocker,Order status codes that are not documented,0,0.0,,"turnaround, waste"
+order_verified_before_ordered,pharmacy_orders,blocker,Verification time before order time,0,0.0,,pharmacy turnaround
+order_dispensed_before_verified,pharmacy_orders,blocker,Dispense time before verification time,0,0.0,,pharmacy turnaround
+order_dispensed_missing_time,pharmacy_orders,blocker,Orders marked dispensed with no dispense time,0,0.0,,pharmacy turnaround
+order_dispensed_for_missed_visit,pharmacy_orders,warning,Dispensed orders whose appointment was not completed,0,0.0,,"drug waste, turnaround population"
+order_cancelled_for_completed_visit,pharmacy_orders,warning,Cancelled orders on appointments that were completed,0,0.0,,drug waste
+order_premade_share,pharmacy_orders,info,Orders placed on an earlier day than the appointment (pre-made),12263,62.61,"ORD0000001, ORD0000002, ORD0000003",turnaround definition: pre-made orders are prepared a day ahead of the visit
+patient_death_before_birth,patients,blocker,Death date before birth date,0,0.0,,patient master data
+encounter_stop_before_start,encounters,warning,Encounter stop before start,0,0.0,,length-of-stay style metrics
+encounter_unknown_patient,encounters,blocker,Encounters whose patient is missing,0,0.0,,joins from encounters to patients
+encounter_unknown_provider,encounters,warning,Encounters whose provider is missing,0,0.0,,provider-level metrics
+condition_stop_before_start,conditions,warning,Condition stop date before start date,0,0.0,,active-diagnosis logic
+condition_unknown_encounter,conditions,warning,Conditions whose encounter is not in the (trimmed) encounters table,74175,67.56,"d168cb74-b303-4519-694d-954f55b56aef, d168cb74-b303-4519-694d-954f55b56aef, d168cb74-b303-4519-694d-954f55b56aef",conditions-to-encounters joins (expected: encounters are trimmed to 2022-12-01+)
+medication_unknown_encounter,medications,warning,Medications whose encounter is missing,22,0.02,"6d269862-ff0f-447e-8bf5-87889fe9964c, d85d3311-2ee4-98f5-d341-feecf905539e, bd8790cb-ec05-36ca-be81-fcfcd3336eb3",medication-to-encounter joins

@@ -1,0 +1,7 @@
+clinic_id,clinic_name,site,chairs_available,open_minutes_per_day
+CL01,Main Campus Infusion,Main Campus,3,540
+CL02,Main Campus Breast Oncology Infusion,Main Campus,1,540
+CL03,Main Campus Thoracic & GI Infusion,Main Campus,1,540
+CL04,North Shore Infusion,North Shore,2,540
+CL05,Westside Community Infusion,Westside,1,540
+CL06,South Suburban Infusion,South Suburban,1,540
