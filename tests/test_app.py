@@ -69,3 +69,43 @@ def test_evaluation_page_reads_saved_runs(tmp_path: Path, monkeypatch: pytest.Mo
     assert not at.exception, at.exception
     accuracies = [m.value for m in at.metric if m.label == "Accuracy"]
     assert accuracies == ["90%", "66%"]  # 45/50 and 33/50 from the fixture above
+
+
+def test_ask_shows_answer_card_from_saved_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A saved answer renders as a card with the review reason, SQL and definition."""
+    import json
+
+    from app import common
+
+    # Test-only fixture: the shape of a saved answer, not a real model output.
+    saved = {
+        "answers": [
+            {
+                "question": "Test question?",
+                "status": "needs_review",
+                "answer": "Fixture answer text.",
+                "sql": "select 1 as x",
+                "result": {"columns": ["x"], "data": [[1]]},
+                "definitions": [{"label": "No-show rate", "definition": "d", "formula": "f"}],
+                "review_reasons": ["Fixture review reason."],
+                "assumptions": "",
+                "model": "fixture",
+            }
+        ]
+    }
+    path = tmp_path / "demo_answers.json"
+    path.write_text(json.dumps(saved))
+    monkeypatch.setattr(common, "DEMO_ANSWERS_PATH", path)
+    st.cache_data.clear()
+
+    at = AppTest.from_file(str(PAGES / "ask.py"), default_timeout=60).run()
+    at.text_input(key="question").set_value("test question")
+    at.button[0].click().run()
+    assert not at.exception, at.exception
+    text = " ".join(m.value for m in at.markdown)
+    assert "Fixture answer text." in text and "Fixture review reason." in text
+    labels = [e.label for e in at.expander]
+    assert "Show SQL" in labels and "Show definition used" in labels
+    st.cache_data.clear()

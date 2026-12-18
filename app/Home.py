@@ -15,6 +15,8 @@ if str(ROOT) not in sys.path:
 
 from dotenv import load_dotenv  # noqa: E402
 
+from app.common import apply_style  # noqa: E402
+
 load_dotenv(ROOT / ".env")
 
 st.set_page_config(page_title="OncoQuery", page_icon=":material/local_hospital:", layout="wide")
@@ -26,4 +28,13 @@ pages = [
     st.Page("pages/how_to_use.py", title="How to use", icon=":material/help:"),
     st.Page("pages/about.py", title="About", icon=":material/info:"),
 ]
-st.navigation(pages).run()
+nav = st.navigation(pages)
+apply_style()
+with st.sidebar:
+    st.html(
+        '<p class="oq-brand">Onco<span>Query</span></p>'
+        '<p class="oq-tagline">Plain-English questions about infusion operations, '
+        "answered with the SQL shown.</p>"
+    )
+    st.caption("Portfolio project · simulated data")
+nav.run()

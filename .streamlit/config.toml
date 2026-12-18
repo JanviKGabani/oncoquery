@@ -1,10 +1,28 @@
+# Calm clinical palette: deep blue-teal accent, soft blue-gray surfaces.
 [theme]
 base = "light"
 primaryColor = "#1f5f8b"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f3f6f9"
+backgroundColor = "#fbfcfd"
+secondaryBackgroundColor = "#eef3f7"
 textColor = "#1d2733"
+linkColor = "#1f5f8b"
+borderColor = "#d9e2ea"
+showWidgetBorder = true
+baseRadius = "medium"
 font = "sans serif"
+headingFontWeights = [700, 650, 600, 600, 600, 600]
+headingFontSizes = ["2.1rem", "1.45rem", "1.15rem", "1rem", "0.95rem", "0.9rem"]
+codeBackgroundColor = "#f3f6f9"
+dataframeHeaderBackgroundColor = "#eef3f7"
+chartCategoricalColors = ["#257de0", "#f47230"]
+
+[theme.sidebar]
+backgroundColor = "#f1f5f8"
+secondaryBackgroundColor = "#ffffff"
+showSidebarBorder = true
+
+[client]
+toolbarMode = "minimal"
 
 [server]
 headless = true

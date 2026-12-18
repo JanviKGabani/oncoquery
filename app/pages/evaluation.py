@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from app.common import COLOR_NO_SEMANTIC, COLOR_SEMANTIC, synthetic_notice
+from app.common import COLOR_NO_SEMANTIC, COLOR_SEMANTIC, page_header
 from oncoquery import evals
 
 CONFIG_LABELS = {"semantic": "With definitions", "no_semantic": "Without definitions"}
@@ -34,12 +34,11 @@ def pct(x: float | None) -> str:
     return "—" if x is None or pd.isna(x) else f"{x:.0%}"
 
 
-st.title("Evaluation")
-synthetic_notice()
-st.write(
-    "A fixed set of 50 questions with hand-checked answers measures when the assistant "
-    "can be trusted. Each question runs twice: **with** the documented metric definitions "
-    "in the prompt and **without** them (table names only)."
+page_header(
+    "Evaluation",
+    "How often is it right?",
+    "50 questions with hand-checked answers, each run twice: <b>with</b> the documented metric "
+    "definitions in the prompt and <b>without</b> them (table names only).",
 )
 
 questions = evals.load_questions()
@@ -67,7 +66,7 @@ summaries = {name: evals.summarize(run) for name, run in latest.items()}
 st.subheader("Latest run")
 cols = st.columns(len(summaries))
 for col, (name, s) in zip(cols, summaries.items(), strict=True):
-    with col:
+    with col, st.container(border=True):
         st.markdown(f"**{CONFIG_LABELS[name]}**")
         st.metric("Accuracy", pct(s["accuracy"]), help="Questions passed, out of 50.")
         st.metric(

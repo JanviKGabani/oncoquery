@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from app.common import COLOR_SINGLE, read_doc, synthetic_notice
+from app.common import COLOR_SINGLE, page_header, read_doc
 from oncoquery import config, readiness
 
 
@@ -25,11 +25,11 @@ def checks_and_waits() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     return checks, profile, waits
 
 
-st.title("Data readiness")
-synthetic_notice()
-st.write(
-    "Before building the assistant, every raw table was profiled and checked. These "
-    "charts are computed from the raw (uncleaned) data; the cleaned tables fix each issue."
+page_header(
+    "Data readiness",
+    "Is the data fit to answer questions?",
+    "Every raw table was profiled and checked before the assistant was built. These charts "
+    "come from the raw (uncleaned) data; the cleaned tables fix each issue.",
 )
 
 checks, profile, waits = checks_and_waits()
@@ -45,9 +45,9 @@ SHORT = {
 found["label"] = found["key"].map(SHORT).fillna(found["title"])
 
 c1, c2, c3 = st.columns(3)
-c1.metric("Rule checks run", len(checks))
-c2.metric("Blocking issues found", len(found))
-c3.metric("Rows affected", f"{int(found['rows_affected'].sum()):,}")
+c1.metric("Rule checks run", len(checks), border=True)
+c2.metric("Blocking issues found", len(found), border=True)
+c3.metric("Rows affected", f"{int(found['rows_affected'].sum()):,}", border=True)
 
 st.subheader("Blocking issues")
 fig = px.bar(
@@ -94,5 +94,6 @@ with st.expander("Missing values in the operations tables"):
         hide_index=True,
     )
 
-st.divider()
-st.markdown(read_doc("data_readiness_report.md"))
+st.subheader("Full report")
+with st.container(border=True):
+    st.markdown(read_doc("data_readiness_report.md"))

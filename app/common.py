@@ -29,16 +29,46 @@ EXAMPLE_QUESTIONS = [
     "What was the average infusion wait time last month?",
     "Which clinic has the highest no-show rate overall?",
     "What was chair utilization for each clinic last quarter?",
-    "How many new oncology patients were diagnosed in 2026 so far?",
-    "What is the patient satisfaction score at North Shore Infusion?",
+    "How many new oncology patients so far in 2026?",
+    "Patient satisfaction score at North Shore Infusion?",
 ]
 
 
+# Small layout touches the theme can't express: a readable content width, tighter top
+# spacing, and the header block. Kept short on purpose; colors live in config.toml.
+_CSS = """
+<style>
+.block-container {max-width: 1080px; padding-top: 2.2rem; padding-bottom: 4rem;}
+.oq-eyebrow {color: #1f5f8b; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; margin-bottom: 0.1rem;}
+.oq-subtitle {color: #4a5a6a; font-size: 1.05rem; margin-top: -0.4rem; max-width: 46rem;}
+.oq-brand {font-size: 1.25rem; font-weight: 700; color: #1d2733; margin: 0;}
+.oq-brand span {color: #1f5f8b;}
+.oq-tagline {color: #5b6b7a; font-size: 0.85rem; margin: 0.1rem 0 0.4rem 0;}
+@media (max-width: 640px) {.block-container {padding-top: 3.4rem;}}
+</style>
+"""
+
+
+def apply_style() -> None:
+    """Inject the shared CSS. Called once per run from Home.py."""
+    st.html(_CSS)
+
+
+def page_header(eyebrow: str, title: str, subtitle: str) -> None:
+    """Consistent page top: small section label, title, one-line purpose, synthetic badge."""
+    st.html(f'<div class="oq-eyebrow">{eyebrow}</div>')
+    st.title(title, anchor=False)
+    st.html(f'<p class="oq-subtitle">{subtitle}</p>')
+    synthetic_notice()
+
+
 def synthetic_notice() -> None:
-    """The banner every page shows."""
-    st.caption(
-        "All data in OncoQuery is **synthetic** (Synthea patients plus simulated clinic "
-        "operations). No real patient data is used."
+    """The simulated-data label every page shows."""
+    st.badge(
+        "Simulated data only. No real patients.",
+        icon=":material/shield:",
+        color="gray",
     )
 
 

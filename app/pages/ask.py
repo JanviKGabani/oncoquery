@@ -13,9 +13,9 @@ from app.common import (
     api_key,
     load_demo_answers,
     normalize_question,
+    page_header,
     result_frame,
     shared_answer_cache,
-    synthetic_notice,
 )
 from oncoquery import config
 from oncoquery.assistant import Assistant
@@ -58,48 +58,46 @@ def get_answer(question: str, use_semantic: bool) -> tuple[dict[str, Any] | None
     return result, "live answer"
 
 
+STATUS_BADGES = {
+    "answered": ("Answered", ":material/check_circle:", "green"),
+    "needs_review": ("Needs review", ":material/warning:", "orange"),
+    "declined": ("Can't answer from this data", ":material/block:", "gray"),
+    "error": ("Something went wrong", ":material/error:", "red"),
+}
+
+
 def show_answer(answer: dict[str, Any], source: str) -> None:
     status = answer["status"]
-    if status == "answered":
-        st.success("**Answer**", icon=":material/check_circle:")
-    elif status == "needs_review":
-        st.warning(
-            "**Needs review** — check this before relying on it:\n\n"
-            + "\n".join(f"- {r}" for r in answer["review_reasons"]),
-            icon=":material/warning:",
-        )
-    elif status == "declined":
-        st.info("**Can't answer this from the data**", icon=":material/block:")
-    else:
-        st.error(
-            "**Something went wrong**\n\n" + "\n".join(f"- {r}" for r in answer["review_reasons"]),
-            icon=":material/error:",
-        )
+    label, icon, color = STATUS_BADGES.get(status, STATUS_BADGES["error"])
+    with st.container(border=True):
+        st.badge(label, icon=icon, color=color)
+        if answer.get("answer"):
+            st.markdown(f"### {answer['answer']}")
+        if status in ("needs_review", "error") and answer.get("review_reasons"):
+            heading = "Check before relying on it:" if status == "needs_review" else "Details:"
+            st.markdown(heading + "\n" + "\n".join(f"- {r}" for r in answer["review_reasons"]))
+        st.caption(f"Source: {source} · model {answer.get('model', '?')}")
 
-    if answer.get("answer"):
-        st.markdown(f"#### {answer['answer']}")
-    st.caption(f"Source: {source} · model {answer.get('model', '?')}")
-
-    table = result_frame(answer)
-    if table is not None and not table.empty:
-        st.dataframe(table, hide_index=True, width="stretch")
-    if answer.get("sql"):
-        with st.expander("Show SQL"):
-            st.code(answer["sql"], language="sql")
-    if answer.get("definitions"):
-        with st.expander("Show definition used"):
-            for d in answer["definitions"]:
-                st.markdown(f"**{d['label']}** — {d['definition']}  \n`{d['formula']}`")
-    if answer.get("assumptions"):
-        with st.expander("Assumptions the assistant made"):
-            st.write(answer["assumptions"])
+        table = result_frame(answer)
+        if table is not None and not table.empty:
+            st.dataframe(table, hide_index=True, width="stretch")
+        if answer.get("sql"):
+            with st.expander("Show SQL", icon=":material/code:"):
+                st.code(answer["sql"], language="sql")
+        if answer.get("definitions"):
+            with st.expander("Show definition used", icon=":material/menu_book:"):
+                for d in answer["definitions"]:
+                    st.markdown(f"**{d['label']}** — {d['definition']}  \n`{d['formula']}`")
+        if answer.get("assumptions"):
+            with st.expander("Assumptions the assistant made", icon=":material/lightbulb:"):
+                st.write(answer["assumptions"])
 
 
-st.title("Ask about infusion operations")
-synthetic_notice()
-st.write(
-    "Ask a question in plain English. OncoQuery writes the SQL, runs it read-only, and "
-    "shows the definition it used. Answers it isn't sure about are marked **Needs review**."
+page_header(
+    "Ask",
+    "Ask about infusion operations",
+    "Type a question in plain English. OncoQuery writes the SQL, runs it read-only, and shows "
+    "the definition it used. Answers it isn't sure about are marked <b>Needs review</b>.",
 )
 
 key_available = api_key() is not None
@@ -124,7 +122,6 @@ st.pills(
     EXAMPLE_QUESTIONS,
     key="example",
     on_change=_pick_example,
-    width="stretch",
 )
 
 with st.form("ask"):
@@ -139,7 +136,7 @@ with st.form("ask"):
             value=True,
             help="Turn off to see how the assistant does with table names only.",
         )
-    if st.form_submit_button("Ask", type="primary"):
+    if st.form_submit_button("Ask", type="primary", icon=":material/send:"):
         st.session_state["submitted"] = True
 
 if key_available:
@@ -148,7 +145,6 @@ if key_available:
 if st.session_state.get("submitted") and st.session_state.get("question", "").strip():
     st.session_state["submitted"] = False
     answer, source = get_answer(st.session_state["question"], use_semantic)
-    st.divider()
     if answer is None:
         if normalize_question(st.session_state["question"]) in demo_answers:
             st.info(source)
