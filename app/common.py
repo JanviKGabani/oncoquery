@@ -79,7 +79,7 @@ def synthetic_notice() -> None:
 
 
 def api_key() -> str | None:
-    """Claude API key from Streamlit secrets (deployed) or the environment (local)."""
+    """LLM API key from Streamlit secrets (deployed) or the environment (local)."""
     try:
         key = st.secrets["ANTHROPIC_API_KEY"]
     except (KeyError, FileNotFoundError, StreamlitSecretNotFoundError):

@@ -42,7 +42,7 @@ Optional, also as secrets: `ONCOQUERY_MODEL` to change the model.
 - Each browser session gets **10 live questions** (`LIVE_CALLS_PER_SESSION` in
   `app/common.py`).
 - A repeated question is answered from a shared in-memory cache.
-- Set a monthly spend limit on the API key in the Claude Console as a backstop.
+- Set a monthly spend limit on the API key in the provider console as a backstop.
 
 ## 6. After deploying
 - Put the app link and screenshots in the README (live: https://oncoquery.streamlit.app).

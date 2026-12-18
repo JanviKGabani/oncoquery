@@ -39,7 +39,7 @@ no number in it is typed by hand. The question set and hand-checked answers are 
 
 ```mermaid
 flowchart LR
-    Q[Question] --> LLM[Claude writes one SELECT<br/>using metric definitions]
+    Q[Question] --> LLM[The model writes one SELECT<br/>using metric definitions]
     LLM --> G[Guardrails: single SELECT,<br/>allowed tables, row limit]
     G --> DB[(DuckDB marts<br/>read-only)]
     DB --> A[Answer + SQL + definition<br/>+ Needs review flag]
@@ -54,7 +54,7 @@ flowchart LR
 3. **Semantic layer:** a dbt project cleans the data and defines 10 operational metrics
    (no-show rate, infusion wait time, chair utilization, pharmacy turnaround, …), each with
    a written definition, formula and synonyms ([definitions](docs/semantic_layer.md)).
-4. **Assistant:** Claude turns the question into SQL with structured outputs. `sqlglot`
+4. **Assistant:** The model turns the question into SQL with structured outputs. `sqlglot`
    guardrails allow only a single SELECT on the documented `marts` tables and add a row
    limit; the connection is read-only. A failed query gets one automatic correction.
 5. **Review flag:** an answer is marked **Needs review** when the query had to be corrected,
@@ -63,7 +63,7 @@ flowchart LR
 6. **Evaluation:** every question runs with and without the definitions; results are
    compared on values (order- and name-insensitive), and failures are categorized.
 
-**Stack:** Python 3.11 · DuckDB · dbt-duckdb · Anthropic API (Claude) · sqlglot · pydantic
+**Stack:** Python 3.11 · DuckDB · dbt-duckdb · LLM API · sqlglot · pydantic
 · Streamlit · Plotly · Synthea · pytest (optional Snowflake backend).
 
 ## Run it locally

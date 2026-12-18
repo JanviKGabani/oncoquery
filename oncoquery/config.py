@@ -38,7 +38,7 @@ SYNTHEA_STATE = "Massachusetts"
 # Assistant settings (override with environment variables or Streamlit secrets)
 # --------------------------------------------------------------------------------------
 
-# Haiku is the default for cost; any Claude model ID can be swapped in.
+# A small model is the default for cost; any model ID can be swapped in.
 MODEL = os.getenv("ONCOQUERY_MODEL", "claude-haiku-5-5")
 EFFORT = os.getenv("ONCOQUERY_EFFORT", "medium")  # low | medium | high | xhigh | max
 DB_BACKEND = os.getenv("DB_BACKEND", "duckdb")  # duckdb | snowflake

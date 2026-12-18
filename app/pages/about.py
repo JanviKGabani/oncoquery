@@ -25,7 +25,7 @@ layer) add.
 **How it works**
 1. A dbt project cleans the raw data and defines 10 operational metrics, each with a
    written definition.
-2. Claude (`{config.MODEL}`) turns the question into one SQL query, using those
+2. The model (`{config.MODEL}`) turns the question into one SQL query, using those
    definitions.
 3. Guardrails allow only a single SELECT on the documented tables, add a row limit, and
    run it on a read-only connection. A failed query gets one automatic correction.

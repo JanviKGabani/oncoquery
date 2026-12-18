@@ -1,4 +1,4 @@
-"""Pipeline tests with a fake Claude client (no network, real read-only DuckDB)."""
+"""Pipeline tests with a fake LLM client (no network, real read-only DuckDB)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Prompt building and Claude calls: question -> SQL draft, result -> plain-English answer.
+"""Prompt building and model calls: question -> SQL draft, result -> plain-English answer.
 
 Two calls per question:
 1. `generate_sql` returns a structured SqlDraft (SQL, can-answer flag, business terms used).
@@ -166,18 +166,18 @@ def generate_sql(
             output_format=SqlDraft,
         )
     except anthropic.APIConnectionError as exc:
-        raise AssistantError("Could not reach the Claude API. Check the connection.") from exc
+        raise AssistantError("Could not reach the LLM API. Check the connection.") from exc
     except anthropic.AuthenticationError as exc:
-        raise AssistantError("The Claude API key is invalid.") from exc
+        raise AssistantError("The LLM API key is invalid.") from exc
     except TypeError as exc:
         # The SDK raises TypeError before sending when no credentials can be resolved.
         if "authentication" not in str(exc):
             raise
-        raise AssistantError("No Claude API key found. Set ANTHROPIC_API_KEY.") from exc
+        raise AssistantError("No LLM API key found. Set ANTHROPIC_API_KEY.") from exc
     except anthropic.RateLimitError as exc:
-        raise AssistantError("The Claude API is rate limited. Try again shortly.") from exc
+        raise AssistantError("The LLM API is rate limited. Try again shortly.") from exc
     except anthropic.APIStatusError as exc:
-        raise AssistantError(f"Claude API error ({exc.status_code}): {exc.message}") from exc
+        raise AssistantError(f"LLM API error ({exc.status_code}): {exc.message}") from exc
 
     usage.add(response.usage)
     if response.stop_reason == "refusal":
