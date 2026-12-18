@@ -56,4 +56,4 @@ OncoQuery only knows infusion appointments, pharmacy orders, clinics and diagnos
 
 ## Limits in the public demo
 
-The public demo answers the example questions from saved answers. Live questions are limited to 10 per visit, and repeated questions are answered from a cache.
+When live AI answers are off, the example questions show a **reference answer**: the hand-checked SQL from the test set, run on the data, labeled as not written by the AI. When live answers are on, questions are limited to 10 per visit, and repeated questions are answered from a cache.

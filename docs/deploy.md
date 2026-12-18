@@ -8,7 +8,8 @@ The repo must be public for a free Community Cloud app (or connect a private rep
 your GitHub account's permission).
 
 ## 2. (Optional) Save demo answers before deploying
-Demo mode serves saved answers to the example questions without spending API credits.
+Without a key, the example questions show labeled reference answers (hand-checked SQL from
+the test set), so the app is useful at no cost. Saved AI answers replace them once they exist.
 Run once locally with your key in `.env` (6 API calls), then commit the file:
 
 ```bash

@@ -77,8 +77,9 @@ streamlit run app/Home.py
 ```
 
 The database (`data/oncoquery.duckdb`) is in the repo, so the app runs straight away. Without
-an API key the app works in demo mode: every page renders and the example questions show
-saved answers when they exist. To ask your own questions, copy `.env.example` to `.env` and
+an API key the app works in demo mode: every page renders, and the example questions show
+reference answers (the test set's hand-checked SQL run on the data, labeled as not
+AI-generated). To ask your own questions, copy `.env.example` to `.env` and
 set `ANTHROPIC_API_KEY`.
 
 Ask from the command line:

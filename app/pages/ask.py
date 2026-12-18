@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pandas as pd
 import streamlit as st
 
 from app.common import (
@@ -14,6 +15,7 @@ from app.common import (
     load_demo_answers,
     normalize_question,
     page_header,
+    reference_answer,
     result_frame,
     shared_answer_cache,
 )
@@ -43,6 +45,9 @@ def get_answer(question: str, use_semantic: bool) -> tuple[dict[str, Any] | None
 
     key = api_key()
     if key is None:
+        reference = reference_answer(norm)
+        if reference is not None:
+            return reference, "reference"
         return None, "Live answers are turned off in this demo (no API key configured)."
     if live_calls_left() <= 0:
         return None, (
@@ -63,12 +68,14 @@ STATUS_BADGES = {
     "needs_review": ("Needs review", ":material/warning:", "orange"),
     "declined": ("Can't answer from this data", ":material/block:", "gray"),
     "error": ("Something went wrong", ":material/error:", "red"),
+    "reference": ("Reference answer · not AI-generated", ":material/verified:", "blue"),
 }
 
 
 def show_answer(answer: dict[str, Any], source: str) -> None:
     status = answer["status"]
-    label, icon, color = STATUS_BADGES.get(status, STATUS_BADGES["error"])
+    badge = "reference" if answer.get("reference") else status
+    label, icon, color = STATUS_BADGES.get(badge, STATUS_BADGES["error"])
     with st.container(border=True):
         st.badge(label, icon=icon, color=color)
         if answer.get("answer"):
@@ -76,11 +83,28 @@ def show_answer(answer: dict[str, Any], source: str) -> None:
         if status in ("needs_review", "error") and answer.get("review_reasons"):
             heading = "Check before relying on it:" if status == "needs_review" else "Details:"
             st.markdown(heading + "\n" + "\n".join(f"- {r}" for r in answer["review_reasons"]))
-        st.caption(f"Source: {source} · model {answer.get('model', '?')}")
+        if answer.get("reference") and answer.get("sql"):
+            st.caption(
+                f"Hand-checked SQL from test question {answer['test_id']}, run on the data just "
+                "now. This shows what a correct answer looks like; it was not written by the AI."
+            )
+        elif answer.get("reference"):
+            st.caption(
+                f"From test question {answer['test_id']}: the correct response is to decline "
+                "rather than guess. This was not written by the AI."
+            )
+        else:
+            st.caption(f"Source: {source} · model {answer.get('model', '?')}")
 
         table = result_frame(answer)
         if table is not None and not table.empty:
-            st.dataframe(table, hide_index=True, width="stretch")
+            # Rates are stored as fractions; show them as percentages.
+            percent_cols = {
+                c: st.column_config.NumberColumn(format="percent")
+                for c in table.columns
+                if ("rate" in c or "utilization" in c) and pd.api.types.is_float_dtype(table[c])
+            }
+            st.dataframe(table, hide_index=True, width="stretch", column_config=percent_cols)
         if answer.get("sql"):
             with st.expander("Show SQL", icon=":material/code:"):
                 st.code(answer["sql"], language="sql")
@@ -104,8 +128,8 @@ key_available = api_key() is not None
 demo_answers = load_demo_answers()
 if not key_available:
     st.info(
-        "This demo runs without live AI calls. The example questions show saved answers "
-        "when they exist.",
+        "Live AI answers are off in this demo. Pick an example question to see a "
+        "hand-checked reference answer: the SQL, the metric definition and the real result.",
         icon=":material/info:",
     )
 
@@ -150,7 +174,7 @@ if st.session_state.get("submitted") and st.session_state.get("question", "").st
             st.info(source)
         else:
             st.info(
-                source + " No saved answer exists for this question yet.",
+                source + " Try one of the example questions above to see a reference answer.",
                 icon=":material/info:",
             )
     else:

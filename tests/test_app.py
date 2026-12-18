@@ -27,10 +27,31 @@ def test_page_renders_without_errors(page: str) -> None:
 
 def test_ask_without_key_explains_instead_of_answering() -> None:
     at = AppTest.from_file(str(PAGES / "ask.py"), default_timeout=60).run()
-    at.text_input(key="question").set_value("What was the no-show rate last month?")
+    at.text_input(key="question").set_value("How many pharmacy orders were placed in 2025?")
     at.button[0].click().run()  # the form's Ask button
     texts = " ".join(i.value for i in at.info)
     assert "Live answers are turned off" in texts
+
+
+def test_example_without_key_shows_labeled_reference_answer() -> None:
+    """Examples show the test set's golden SQL and real result, labeled as not AI-written."""
+    at = AppTest.from_file(str(PAGES / "ask.py"), default_timeout=60).run()
+    at.text_input(key="question").set_value("What was the no-show rate last month?")
+    at.button[0].click().run()
+    assert not at.exception, at.exception
+    captions = " ".join(c.value for c in at.caption)
+    assert "T02" in captions and "not written by the AI" in captions
+    assert any(e.label == "Show SQL" for e in at.expander)
+    assert at.dataframe[0].value.shape == (1, 1)
+
+
+def test_every_example_has_a_reference_answer() -> None:
+    from app.common import EXAMPLE_QUESTIONS, normalize_question, reference_answer
+
+    for question in EXAMPLE_QUESTIONS:
+        answer = reference_answer(normalize_question(question))
+        assert answer is not None and answer["reference"], question
+        assert answer["status"] in ("answered", "declined")
 
 
 def test_evaluation_page_reads_saved_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
