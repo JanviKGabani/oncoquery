@@ -1,0 +1,7 @@
+oncoquery:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('ONCOQUERY_DUCKDB_PATH', '../data/oncoquery.duckdb') }}"
+      threads: 4

@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Uncleaned data as loaded by oncoquery/build_db.py. Synthea tables plus the
+      simulated operations feeds. All data is synthetic.
+    schema: raw
+    tables:
+      - name: clinics
+      - name: infusion_appointments
+      - name: pharmacy_orders
+      - name: patients
+      - name: conditions
+      - name: encounters
+      - name: medications
+      - name: procedures
+      - name: providers
+      - name: organizations

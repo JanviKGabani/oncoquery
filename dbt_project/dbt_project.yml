@@ -1,0 +1,25 @@
+name: oncoquery
+version: "1.0.0"
+config-version: 2
+profile: oncoquery
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Must match oncoquery/config.py and oncoquery/simulate.py.
+  as_of_date: "2026-11-30"
+  window_start: "2024-12-01"
+  clinic_open_hour: 8
+  clinic_close_hour: 17
+  local_time_zone: "America/New_York"
+
+models:
+  oncoquery:
+    staging:
+      +schema: staging
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table

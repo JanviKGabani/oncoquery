@@ -1,0 +1,213 @@
+version: 2
+
+models:
+  - name: stg_clinics
+    description: Infusion clinics (simulated). One row per clinic.
+    columns:
+      - name: clinic_id
+        description: Clinic identifier (CL01-CL06).
+        data_tests: [unique, not_null]
+      - name: clinic_name
+        description: Official clinic name.
+      - name: site
+        description: Campus or location the clinic belongs to.
+      - name: chairs_available
+        description: Number of infusion chairs at the clinic.
+      - name: open_minutes_per_day
+        description: Minutes the clinic is open on a weekday (08:00-17:00 = 540).
+
+  - name: stg_infusion_appointments
+    description: >
+      One row per infusion appointment, cleaned. Fixes applied: the two spellings of North
+      Shore are mapped to one clinic_id; undocumented status 'ANS' is relabeled
+      'arrived_not_seen'; waits with a missing check-in or with check-in after chair
+      start are set to null.
+    columns:
+      - name: appointment_id
+        description: Appointment identifier.
+        data_tests: [unique, not_null]
+      - name: patient_id
+        description: Synthea patient identifier.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_patients'), field: patient_id}}
+      - name: clinic_id
+        description: Clinic identifier, matched from the recorded clinic name.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_clinics'), field: clinic_id}}
+      - name: clinic_name
+        description: Official clinic name (after fixing spelling variants).
+      - name: site
+        description: Site of the clinic.
+      - name: clinic_name_as_recorded
+        description: Clinic name exactly as it appeared in the scheduling export.
+      - name: scheduled_start
+        description: Scheduled appointment start (local time).
+      - name: appointment_date
+        description: Date of scheduled_start.
+      - name: appointment_month
+        description: First day of the month of scheduled_start.
+      - name: appointment_weekday
+        description: Weekday name of scheduled_start.
+      - name: check_in_time
+        description: Time the patient checked in (local). Null if not recorded.
+      - name: chair_start_time
+        description: Time the patient was seated in the infusion chair (local).
+      - name: chair_end_time
+        description: Time the patient left the chair (local).
+      - name: status
+        description: Appointment outcome.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [completed, no_show, cancelled, rescheduled, arrived_not_seen]
+      - name: status_as_recorded
+        description: Status exactly as recorded in the source (includes 'ANS').
+      - name: regimen
+        description: Chemotherapy regimen given at the visit.
+      - name: cycle_number
+        description: Treatment cycle number within the course (1 = first visit).
+      - name: rescheduled_from_id
+        description: For a replacement visit, the appointment_id it replaced.
+      - name: has_valid_wait
+        description: True when check-in and chair start are both present and in order.
+      - name: wait_minutes
+        description: Minutes from check-in to chair start; null when has_valid_wait is false.
+      - name: chair_minutes
+        description: Minutes from chair start to chair end.
+
+  - name: stg_pharmacy_orders
+    description: >
+      One row per pharmacy order. Fix applied: exact duplicate rows from the pharmacy
+      feed are removed.
+    columns:
+      - name: order_id
+        description: Order identifier.
+        data_tests: [unique, not_null]
+      - name: appointment_id
+        description: Appointment the order belongs to.
+        data_tests:
+          - relationships: {arguments: {to: ref('stg_infusion_appointments'), field: appointment_id}}
+      - name: patient_id
+        description: Patient identifier.
+      - name: clinic_id
+        description: Clinic of the appointment.
+      - name: medication_code
+        description: RxNorm code of the drug.
+      - name: medication_description
+        description: Drug name and strength.
+      - name: order_time
+        description: Time the order was placed.
+      - name: verified_time
+        description: Time a pharmacist verified the order.
+      - name: dispensed_time
+        description: Time the drug was dispensed; null for cancelled orders.
+      - name: order_status
+        description: dispensed or cancelled.
+        data_tests:
+          - accepted_values: {arguments: {values: [dispensed, cancelled]}}
+      - name: order_timing
+        description: >
+          pre_made if ordered on an earlier day than the appointment, otherwise same_day.
+      - name: appointment_date
+        description: Date of the related appointment.
+      - name: appointment_month
+        description: Month of the related appointment.
+      - name: order_to_verify_minutes
+        description: Minutes from order to verification.
+      - name: verify_to_dispense_minutes
+        description: Minutes from verification to dispense.
+      - name: order_to_dispense_minutes
+        description: Minutes from order to dispense.
+
+  - name: stg_patients
+    description: Synthea patients (synthetic). Direct identifiers removed.
+    columns:
+      - name: patient_id
+        description: Patient identifier.
+        data_tests: [unique, not_null]
+      - name: birth_date
+        description: Date of birth.
+      - name: death_date
+        description: Date of death; null if alive.
+      - name: gender
+        description: M or F.
+      - name: race
+        description: Race category.
+      - name: ethnicity
+        description: Ethnicity category.
+      - name: marital_status
+        description: Marital status code.
+      - name: city
+        description: City of residence.
+      - name: county
+        description: County of residence.
+      - name: state
+        description: State of residence.
+      - name: zip
+        description: ZIP code.
+
+  - name: stg_cancer_diagnoses
+    description: >
+      One row per cancer condition. A condition is cancer if its description names a
+      malignancy; suspected, benign, in-situ and history-of conditions are excluded.
+    columns:
+      - name: patient_id
+        description: Patient identifier.
+      - name: condition_code
+        description: SNOMED or ICD-10 code of the condition.
+      - name: condition_description
+        description: Condition name.
+      - name: diagnosis_date
+        description: Date the condition started.
+      - name: resolved_date
+        description: Date the condition ended; null if ongoing.
+      - name: cancer_type
+        description: >
+          breast, lung, colorectal, prostate, hematologic, head_and_neck or other.
+
+  - name: stg_encounters
+    description: >
+      Synthea encounters for oncology patients from 2022-12-01. Fix applied: UTC
+      timestamps converted to local time (America/New_York).
+    columns:
+      - name: encounter_id
+        description: Encounter identifier.
+        data_tests: [unique, not_null]
+      - name: patient_id
+        description: Patient identifier.
+      - name: organization_id
+        description: Organization where the encounter happened.
+      - name: provider_id
+        description: Provider for the encounter.
+      - name: encounter_class
+        description: ambulatory, outpatient, inpatient, emergency, etc.
+      - name: encounter_code
+        description: SNOMED code of the encounter type.
+      - name: encounter_description
+        description: Encounter type name.
+      - name: start_time
+        description: Encounter start (local time).
+      - name: stop_time
+        description: Encounter end (local time).
+      - name: reason_description
+        description: Reason for the encounter, if recorded.
+
+  - name: int_month_clinic_spine
+    description: Every clinic x month in the reporting window, with weekdays per month.
+    columns:
+      - name: month
+        description: First day of the month.
+      - name: weekdays
+        description: Weekdays (clinic open days) in the month.
+      - name: clinic_id
+        description: Clinic identifier.
+      - name: clinic_name
+        description: Clinic name.
+      - name: site
+        description: Site.
+      - name: chairs_available
+        description: Chairs at the clinic.
+      - name: open_minutes_per_day
+        description: Minutes open per weekday.

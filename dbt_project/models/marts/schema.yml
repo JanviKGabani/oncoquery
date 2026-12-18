@@ -1,0 +1,463 @@
+version: 2
+
+# The `meta.metric` blocks are the semantic layer: the exact business definition of each
+# metric. They are exported to oncoquery/metrics.yaml and put in the assistant's prompt.
+# All data is synthetic. "Today" for every relative date is 2026-11-30 (as-of date).
+
+models:
+  - name: dim_clinics
+    description: Infusion clinics. One row per clinic.
+    columns:
+      - name: clinic_id
+        description: Clinic identifier (CL01-CL06).
+        data_tests: [unique, not_null]
+      - name: clinic_name
+        description: Official clinic name.
+      - name: site
+        description: Campus or location (Main Campus, North Shore, Westside, South Suburban).
+      - name: chairs_available
+        description: Number of infusion chairs.
+      - name: open_minutes_per_day
+        description: Minutes open per weekday (08:00-17:00 = 540). Clinics are closed weekends.
+
+  - name: dim_oncology_patients
+    description: >
+      One row per patient with a cancer diagnosis on or before the as-of date. Cancer type
+      and first diagnosis date come from the patient's earliest cancer diagnosis.
+    columns:
+      - name: patient_id
+        description: Patient identifier.
+        data_tests: [unique, not_null]
+      - name: birth_date
+        description: Date of birth.
+      - name: death_date
+        description: Date of death; null if alive.
+      - name: gender
+        description: M or F.
+      - name: race
+        description: Race category.
+      - name: ethnicity
+        description: Ethnicity category.
+      - name: first_cancer_diagnosis_date
+        description: Date of the patient's first-ever cancer diagnosis.
+      - name: first_cancer_diagnosis_month
+        description: First day of the month of first_cancer_diagnosis_date.
+      - name: first_cancer_description
+        description: Name of the first cancer diagnosis.
+      - name: cancer_type
+        description: breast, lung, colorectal, prostate, hematologic, head_and_neck or other.
+      - name: age_at_diagnosis
+        description: Age in years at first cancer diagnosis.
+
+  - name: fct_infusion_visits
+    description: >
+      One row per infusion appointment (cleaned), with outcome flags. Use this table for
+      questions about individual visits, counts over custom periods, weekdays, regimens or
+      cancer types. Appointments run from 2024-12-01 to 2026-11-30.
+    columns:
+      - name: appointment_id
+        description: Appointment identifier.
+        data_tests: [unique, not_null]
+      - name: patient_id
+        description: Patient identifier.
+      - name: cancer_type
+        description: Patient's cancer type (from dim_oncology_patients).
+      - name: clinic_id
+        description: Clinic identifier.
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_clinics'), field: clinic_id}}
+      - name: clinic_name
+        description: Official clinic name.
+      - name: site
+        description: Clinic site.
+      - name: scheduled_start
+        description: Scheduled start (local time).
+      - name: appointment_date
+        description: Date of the appointment.
+      - name: appointment_month
+        description: First day of the appointment's month. Use for monthly grouping.
+      - name: appointment_weekday
+        description: Weekday name (Monday-Friday).
+      - name: check_in_time
+        description: Check-in time; null if not recorded.
+      - name: chair_start_time
+        description: Time seated in the infusion chair.
+      - name: chair_end_time
+        description: Time the infusion ended.
+      - name: status
+        description: completed, no_show, cancelled, rescheduled or arrived_not_seen.
+      - name: regimen
+        description: Chemotherapy regimen.
+      - name: cycle_number
+        description: Cycle number within the treatment course (1 = first visit).
+      - name: rescheduled_from_id
+        description: For a replacement visit, the appointment it replaced.
+      - name: wait_minutes
+        description: >
+          Infusion wait: minutes from check-in to chair start. Null when check-in is
+          missing or recorded after chair start.
+      - name: has_valid_wait
+        description: True when wait_minutes can be computed.
+      - name: chair_minutes
+        description: Minutes in the chair (chair start to chair end).
+      - name: is_completed
+        description: Status is completed.
+      - name: is_no_show
+        description: Status is no_show (patient did not come and did not cancel).
+      - name: is_cancelled
+        description: Status is cancelled (cancelled in advance).
+      - name: is_rescheduled
+        description: Status is rescheduled (moved to another day; the new visit is a separate row).
+      - name: is_arrived_not_seen
+        description: Patient checked in but was not treated (source code 'ANS').
+      - name: is_expected_visit
+        description: Completed, no_show or arrived_not_seen; the no-show rate denominator.
+      - name: is_on_time_start
+        description: Completed and chair start no more than 30 minutes after scheduled start.
+
+  - name: fct_pharmacy_orders
+    description: >
+      One row per pharmacy drug order (duplicates removed). Orders exist only for
+      completed, no-show and arrived-not-seen visits.
+    columns:
+      - name: order_id
+        description: Order identifier.
+        data_tests: [unique, not_null]
+      - name: appointment_id
+        description: Related appointment.
+      - name: patient_id
+        description: Patient identifier.
+      - name: clinic_id
+        description: Clinic of the related appointment.
+      - name: medication_code
+        description: RxNorm code.
+      - name: medication_description
+        description: Drug name and strength.
+      - name: order_time
+        description: When the order was placed.
+      - name: verified_time
+        description: When a pharmacist verified it.
+      - name: dispensed_time
+        description: When it was dispensed; null if cancelled.
+      - name: order_status
+        description: dispensed or cancelled.
+      - name: order_timing
+        description: pre_made (ordered on an earlier day) or same_day.
+      - name: appointment_date
+        description: Date of the related appointment.
+      - name: appointment_month
+        description: Month of the related appointment.
+      - name: order_to_verify_minutes
+        description: Minutes from order to verification.
+      - name: verify_to_dispense_minutes
+        description: Minutes from verification to dispense.
+      - name: order_to_dispense_minutes
+        description: Minutes from order to dispense (pharmacy turnaround).
+
+  - name: metric_no_show_rate
+    description: No-show rate by clinic and month.
+    meta:
+      metric:
+        name: no_show_rate
+        label: No-show rate
+        definition: >
+          Share of expected visits where the patient did not come and did not cancel.
+          Expected visits = completed + no_show + arrived_not_seen. Cancelled and
+          rescheduled appointments are NOT in the denominator because the clinic was told
+          in advance.
+        formula: sum(no_shows) / sum(expected_visits)
+        grain: month x clinic
+        aggregate_rule: >
+          To combine months or clinics, sum no_shows and expected_visits first, then
+          divide. Never average no_show_rate across rows.
+        synonyms: [missed appointments, missed visits, DNA rate, no show percentage]
+    columns:
+      - name: month
+        description: First day of the month.
+      - name: clinic_id
+        description: Clinic identifier.
+      - name: clinic_name
+        description: Clinic name.
+      - name: no_shows
+        description: Appointments with status no_show.
+      - name: expected_visits
+        description: Completed + no_show + arrived_not_seen appointments.
+      - name: no_show_rate
+        description: no_shows / expected_visits (0-1); null if no expected visits.
+
+  - name: metric_infusion_wait_time
+    description: Infusion wait time (check-in to chair start) by clinic and month.
+    meta:
+      metric:
+        name: infusion_wait_time
+        label: Average infusion wait time
+        definition: >
+          Minutes from patient check-in to chair start, for completed visits only.
+          Visits with a missing check-in or with check-in after chair start are excluded
+          (counted in visits_excluded). "Wait time" means this metric unless the user
+          says otherwise. It does NOT measure delay against the scheduled time.
+        formula: sum(total_wait_minutes) / sum(visits_measured)
+        grain: month x clinic
+        aggregate_rule: >
+          For an average over several months or clinics, divide sum(total_wait_minutes)
+          by sum(visits_measured). Medians cannot be combined across rows; compute them
+          from fct_infusion_visits.wait_minutes.
+        synonyms: [wait, waiting time, time to chair, delay to treatment, check-in to chair]
+    columns:
+      - name: month
+        description: First day of the month.
+      - name: clinic_id
+        description: Clinic identifier.
+      - name: clinic_name
+        description: Clinic name.
+      - name: visits_measured
+        description: Completed visits with a valid wait.
+      - name: visits_excluded
+        description: Completed visits without a valid wait (missing or out-of-order check-in).
+      - name: total_wait_minutes
+        description: Sum of wait minutes over measured visits.
+      - name: avg_wait_minutes
+        description: Mean wait in minutes.
+      - name: median_wait_minutes
+        description: Median wait in minutes.
+      - name: p90_wait_minutes
+        description: 90th percentile wait in minutes.
+
+  - name: metric_chair_utilization
+    description: Infusion chair utilization by clinic and month.
+    meta:
+      metric:
+        name: chair_utilization
+        label: Chair utilization
+        definition: >
+          Occupied chair minutes / available chair minutes. Occupied = chair start to
+          chair end on completed visits, clipped to open hours (08:00-17:00), so overtime
+          after close is not counted. Available = chairs_available x 540 minutes x weekdays
+          in the month.
+        formula: sum(occupied_chair_minutes) / sum(available_chair_minutes)
+        grain: month x clinic
+        aggregate_rule: >
+          Sum occupied and available minutes before dividing. Never average
+          chair_utilization across rows.
+        synonyms: [chair occupancy, capacity used, how busy, utilisation]
+    columns:
+      - name: month
+        description: First day of the month.
+      - name: clinic_id
+        description: Clinic identifier.
+      - name: clinic_name
+        description: Clinic name.
+      - name: chairs_available
+        description: Chairs at the clinic.
+      - name: weekdays
+        description: Weekdays in the month.
+      - name: available_chair_minutes
+        description: chairs_available x 540 x weekdays.
+      - name: occupied_chair_minutes
+        description: Chair minutes used within open hours.
+      - name: chair_utilization
+        description: occupied / available (0-1).
+
+  - name: metric_pharmacy_turnaround
+    description: Pharmacy turnaround (order to dispense) by clinic and month.
+    meta:
+      metric:
+        name: pharmacy_turnaround
+        label: Pharmacy turnaround time
+        definition: >
+          Minutes from order placed to drug dispensed, for dispensed SAME-DAY orders only
+          (placed on the visit day after check-in). Pre-made orders, prepared the day
+          before, are excluded because they do not delay the patient.
+        formula: sum(total_turnaround_minutes) / sum(orders_measured)
+        grain: month x clinic
+        aggregate_rule: >
+          Divide summed total_turnaround_minutes by summed orders_measured. Never average
+          avg_turnaround_minutes across rows.
+        synonyms: [pharmacy TAT, turnaround, time to dispense, drug prep time, chemo ready time]
+    columns:
+      - name: month
+        description: First day of the month.
+      - name: clinic_id
+        description: Clinic identifier.
+      - name: clinic_name
+        description: Clinic name.
+      - name: orders_measured
+        description: Dispensed same-day orders.
+      - name: premade_orders
+        description: Dispensed pre-made orders (excluded from turnaround).
+      - name: total_turnaround_minutes
+        description: Sum of order-to-dispense minutes over measured orders.
+      - name: avg_turnaround_minutes
+        description: Mean order-to-dispense minutes.
+      - name: median_turnaround_minutes
+        description: Median order-to-dispense minutes.
+      - name: avg_order_to_verify_minutes
+        description: Mean order-to-verification minutes.
+      - name: avg_verify_to_dispense_minutes
+        description: Mean verification-to-dispense minutes.
+
+  - name: metric_appointment_volume
+    description: Appointment counts by clinic, month and outcome.
+    meta:
+      metric:
+        name: appointment_volume
+        label: Appointments per clinic
+        definition: >
+          scheduled_appointments counts every booked appointment in the month, whatever
+          its outcome. A rescheduled appointment and its replacement are two bookings.
+          completed_visits counts visits where the infusion was given.
+        formula: sum(scheduled_appointments) or sum(completed_visits)
+        grain: month x clinic
+        aggregate_rule: Counts can be summed across months and clinics.
+        synonyms: [visits, appointments, bookings, volume, how many patients came]
+    columns:
+      - name: month
+        description: First day of the month.
+      - name: clinic_id
+        description: Clinic identifier.
+      - name: clinic_name
+        description: Clinic name.
+      - name: scheduled_appointments
+        description: All appointments (any status).
+      - name: completed_visits
+        description: Completed appointments.
+      - name: no_shows
+        description: No-show appointments.
+      - name: cancellations
+        description: Cancelled appointments.
+      - name: reschedules
+        description: Rescheduled appointments.
+      - name: arrived_not_seen
+        description: Checked in but not treated.
+
+  - name: metric_cancellation_rate
+    description: Cancellations and reschedules by clinic and month.
+    meta:
+      metric:
+        name: cancellation_rate
+        label: Cancellation rate
+        definition: >
+          Cancelled appointments / all scheduled appointments in the month. Reschedules
+          are tracked separately (reschedule_rate) and are not cancellations.
+        formula: sum(cancellations) / sum(scheduled_appointments)
+        grain: month x clinic
+        aggregate_rule: Sum counts first, then divide. Never average the rate columns.
+        synonyms: [cancellations, cancelled visits, cancellations by month]
+    columns:
+      - name: month
+        description: First day of the month.
+      - name: clinic_id
+        description: Clinic identifier.
+      - name: clinic_name
+        description: Clinic name.
+      - name: scheduled_appointments
+        description: All appointments in the month.
+      - name: cancellations
+        description: Cancelled appointments.
+      - name: reschedules
+        description: Rescheduled appointments.
+      - name: cancellation_rate
+        description: cancellations / scheduled_appointments.
+      - name: reschedule_rate
+        description: reschedules / scheduled_appointments.
+
+  - name: metric_new_oncology_patients
+    description: New oncology patients by month and cancer type.
+    meta:
+      metric:
+        name: new_oncology_patients
+        label: New oncology patients
+        definition: >
+          Patients whose first-ever cancer diagnosis falls in the month. A patient is
+          counted once, in the month of their first diagnosis. This is a diagnosis
+          count, not a count of first infusion visits. Not broken down by clinic.
+        formula: sum(new_patients)
+        grain: month x cancer_type
+        aggregate_rule: Counts can be summed across months and cancer types.
+        synonyms: [new patients, newly diagnosed, new diagnoses, new cancer cases]
+    columns:
+      - name: month
+        description: First day of the month.
+      - name: cancer_type
+        description: Cancer type of the first diagnosis.
+      - name: new_patients
+        description: Patients first diagnosed with cancer in the month.
+
+  - name: metric_active_treatment_patients
+    description: Distinct patients with a completed infusion, by clinic and month.
+    meta:
+      metric:
+        name: active_treatment_patients
+        label: Patients in active treatment
+        definition: >
+          Distinct patients with at least one completed infusion visit at the clinic in
+          the month.
+        formula: active_patients
+        grain: month x clinic
+        aggregate_rule: >
+          Do NOT sum across clinics or months: a patient can appear in several rows. For
+          a total, count distinct patient_id in fct_infusion_visits where is_completed.
+        synonyms: [active patients, patients treated, patients on treatment, census]
+    columns:
+      - name: month
+        description: First day of the month.
+      - name: clinic_id
+        description: Clinic identifier.
+      - name: clinic_name
+        description: Clinic name.
+      - name: active_patients
+        description: Distinct patients with a completed visit.
+
+  - name: metric_on_time_start_rate
+    description: On-time infusion starts by clinic and month.
+    meta:
+      metric:
+        name: on_time_start_rate
+        label: On-time start rate
+        definition: >
+          Completed visits whose chair start was no more than 30 minutes after the
+          scheduled start, divided by all completed visits.
+        formula: sum(on_time_starts) / sum(completed_visits)
+        grain: month x clinic
+        aggregate_rule: Sum counts first, then divide.
+        synonyms: [on time, punctuality, started on time, late starts]
+    columns:
+      - name: month
+        description: First day of the month.
+      - name: clinic_id
+        description: Clinic identifier.
+      - name: clinic_name
+        description: Clinic name.
+      - name: on_time_starts
+        description: Completed visits started within 30 minutes of schedule.
+      - name: completed_visits
+        description: Completed visits.
+      - name: on_time_start_rate
+        description: on_time_starts / completed_visits.
+
+  - name: metric_drug_waste
+    description: Wasted (cancelled) pharmacy orders by clinic and month.
+    meta:
+      metric:
+        name: drug_waste
+        label: Wasted drug orders
+        definition: >
+          Pharmacy orders cancelled because the patient was not treated (no-show or
+          arrived-not-seen). waste_rate = wasted_orders / total_orders.
+        formula: sum(wasted_orders) / sum(total_orders)
+        grain: month x clinic
+        aggregate_rule: Sum counts first, then divide.
+        synonyms: [waste, wasted doses, cancelled orders, drug waste]
+    columns:
+      - name: month
+        description: First day of the month.
+      - name: clinic_id
+        description: Clinic identifier.
+      - name: clinic_name
+        description: Clinic name.
+      - name: wasted_orders
+        description: Cancelled orders.
+      - name: total_orders
+        description: All orders.
+      - name: waste_rate
+        description: wasted_orders / total_orders.
