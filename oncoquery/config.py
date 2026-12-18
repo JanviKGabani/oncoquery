@@ -33,3 +33,17 @@ SYNTHEA_VERSION = "v4.0.0"
 SYNTHEA_POPULATION = 8000
 SYNTHEA_AGE_RANGE = "40-85"
 SYNTHEA_STATE = "Massachusetts"
+
+# --------------------------------------------------------------------------------------
+# Assistant settings (override with environment variables or Streamlit secrets)
+# --------------------------------------------------------------------------------------
+
+# Haiku is the default for cost; any Claude model ID can be swapped in.
+MODEL = os.getenv("ONCOQUERY_MODEL", "claude-haiku-5-5")
+EFFORT = os.getenv("ONCOQUERY_EFFORT", "medium")  # low | medium | high | xhigh | max
+DB_BACKEND = os.getenv("DB_BACKEND", "duckdb")  # duckdb | snowflake
+
+# Only these schemas are visible to the assistant. raw and staging are never exposed.
+ALLOWED_SCHEMAS = ("marts",)
+DEFAULT_ROW_LIMIT = 1000  # added to any query without a LIMIT
+REVIEW_TABLE_THRESHOLD = 3  # flag for review when a query touches more tables than this
