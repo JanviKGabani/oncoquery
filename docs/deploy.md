@@ -44,7 +44,7 @@ Optional, also as secrets: `ONCOQUERY_MODEL` to change the model.
 - Set a monthly spend limit on the API key in the Claude Console as a backstop.
 
 ## 6. After deploying
-- Put the app link and screenshots in the README.
+- Put the app link and screenshots in the README (live: https://oncoquery.streamlit.app).
 - The app sleeps after a period without visitors; the first load after that takes a minute.
 
 ## Updating evaluation numbers

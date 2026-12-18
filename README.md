@@ -11,7 +11,7 @@ definitions (a semantic layer).
 > Clinics, infusion appointments and pharmacy orders are simulated. No real patient data is
 > used anywhere in this project.
 
-**Live app:** _link added after deployment_ · **Tableau dashboard:** _link added after publishing_
+**Live app:** [oncoquery.streamlit.app](https://oncoquery.streamlit.app) · **Tableau dashboard:** _link added after publishing_
 
 <!-- Screenshots: add after deployment, e.g. docs/screenshots/ask.png, evaluation.png, readiness.png -->
 _Screenshots: coming after deployment._
