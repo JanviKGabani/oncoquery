@@ -187,3 +187,31 @@ def test_question_set_shape() -> None:
     questions = load_questions()
     assert len(questions) == 50
     assert sum(q.pass_if == "decline_or_flag" for q in questions) == 8
+
+
+def test_readme_results_placeholder_and_table(tmp_path: Path) -> None:
+    """The README block says 'no run' until a run file exists, then shows its numbers."""
+    import importlib.util
+
+    from oncoquery.evals import results_markdown
+
+    assert "No evaluation run has been saved yet" in results_markdown(tmp_path)
+
+    questions = load_questions()
+    oracle = OracleAssistant({q.question: q.golden_sql for q in questions})
+    run_suite("semantic", questions, lambda _: oracle, results_dir=tmp_path)  # type: ignore[arg-type,return-value]
+    table = results_markdown(tmp_path)
+    assert "| **Accuracy (50 questions)** | **100%** |" in table
+    assert "Without definitions" not in table  # only configs with a run appear
+
+    spec = importlib.util.spec_from_file_location(
+        "update_readme_results",
+        Path(__file__).resolve().parent.parent / "scripts" / "update_readme_results.py",
+    )
+    module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(module)  # type: ignore[union-attr]
+    readme = tmp_path / "README.md"
+    readme.write_text(f"intro\n{module.START}\nold\n{module.END}\noutro\n")
+    module.update(readme, tmp_path)
+    text = readme.read_text()
+    assert "old" not in text and "**100%**" in text and text.startswith("intro")

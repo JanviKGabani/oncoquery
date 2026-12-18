@@ -391,6 +391,59 @@ def regression_report(config_name: str, results_dir: Path = RESULTS_DIR) -> pd.D
     return compare_runs(pd.read_csv(runs[-2]), pd.read_csv(runs[-1]))
 
 
+CATEGORY_ORDER = (
+    "simple_lookup",
+    "aggregation",
+    "time_filter",
+    "join",
+    "ambiguous_term",
+    "unanswerable",
+)
+_CONFIG_TITLES = {"semantic": "With definitions", "no_semantic": "Without definitions"}
+
+
+def _pct(x: float | None) -> str:
+    return "—" if x is None or pd.isna(x) else f"{x:.0%}"
+
+
+def results_markdown(results_dir: Path = RESULTS_DIR) -> str:
+    """Markdown table of the latest saved run per config, or a placeholder if none exist.
+
+    The README's results section is generated from this, so no number is ever typed by hand.
+    """
+    latest = {}
+    for name in CONFIGS:
+        runs = list_runs(name, results_dir)
+        if runs:
+            latest[name] = summarize(pd.read_csv(runs[-1]))
+    if not latest:
+        return (
+            "_No evaluation run has been saved yet, so there are no accuracy numbers to "
+            "report. Run `python -m oncoquery.evals run`, then "
+            "`python scripts/update_readme_results.py`._"
+        )
+    names = list(latest)
+    header = "| Metric | " + " | ".join(_CONFIG_TITLES[n] for n in names) + " |"
+    rows = [header, "|---|" + "---|" * len(names)]
+
+    def row(label: str, values: list[str]) -> None:
+        rows.append(f"| {label} | " + " | ".join(values) + " |")
+
+    row("**Accuracy (50 questions)**", [f"**{_pct(latest[n]['accuracy'])}**" for n in names])
+    row("Accuracy of unflagged answers", [_pct(latest[n]["confident_accuracy"]) for n in names])
+    row("Flagged for review", [_pct(latest[n]["flag_rate"]) for n in names])
+    for cat in CATEGORY_ORDER:
+        row(
+            f"  {cat.replace('_', ' ').capitalize()}",
+            [_pct(latest[n]["by_category"].get(cat)) for n in names],
+        )
+    runs_line = "; ".join(
+        f"{_CONFIG_TITLES[n]}: run `{latest[n]['run_id']}`, model `{latest[n]['model']}`"
+        for n in names
+    )
+    return "\n".join(rows) + f"\n\nSource: `evals/results/` ({runs_line})."
+
+
 def main() -> None:
     """CLI: python -m oncoquery.evals run [--config both] [--ids S01,A01] | compare."""
     from dotenv import load_dotenv
