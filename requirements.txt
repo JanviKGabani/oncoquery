@@ -1,0 +1,10 @@
+# Pinned for Python 3.11 (Streamlit Cloud) - also tested installable on Colab.
+duckdb==2.0.1
+pandas==3.1.2
+numpy==2.4.6
+pyyaml==6.0.5
+anthropic==2.22.0
+sqlglot==30.41.0
+streamlit==1.68.0
+plotly==7.2.0
+python-dotenv==1.2.4

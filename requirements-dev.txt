@@ -1,0 +1,11 @@
+-r requirements.txt
+dbt-core==1.12.8
+dbt-duckdb==1.12.0
+pytest==9.2.0
+ruff==0.17.8
+black==26.12.0
+nbformat==5.11.1
+nbclient
+ipykernel
+# Optional Snowflake backend
+# snowflake-connector-python==5.4.0
