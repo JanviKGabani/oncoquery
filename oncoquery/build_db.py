@@ -142,7 +142,7 @@ def build(csv_dir: Path = config.SYNTHEA_CSV_DIR, db_path: Path = config.DUCKDB_
     con.execute("checkpoint")
 
     counts = {
-        t: con.execute(f"select count(*) from raw.{t}").fetchone()[0]
+        t: con.execute(f"select count(*) from raw.{t}").fetchall()[0][0]
         for (t,) in con.execute(
             "select table_name from information_schema.tables where table_schema='raw' "
             "order by table_name"
