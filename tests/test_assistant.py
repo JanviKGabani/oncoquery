@@ -100,7 +100,7 @@ def test_empty_result_is_flagged() -> None:
     assistant, _ = make([draft(sql, terms=[])])
     ans = assistant.ask("Show clinic CL99")
     assert ans.status == "needs_review"
-    assert any("no rows" in r for r in ans.review_reasons)
+    assert any("no data" in r for r in ans.review_reasons)
 
 
 @pytest.mark.parametrize("semantic", [True, False])
@@ -110,3 +110,13 @@ def test_ablation_switch_changes_only_prompt(semantic: bool) -> None:
     system = messages.parse_calls[0]["system"][0]["text"]
     assert ("Metric definitions" in system) is semantic
     assert "marts.fct_infusion_visits(" in system
+
+
+def test_all_null_result_is_flagged() -> None:
+    sql = (
+        "select avg(wait_minutes) as avg_wait from marts.fct_infusion_visits "
+        "where year(appointment_date) = 2023"
+    )
+    assistant, _ = make([draft(sql, terms=["wait time"])])
+    ans = assistant.ask("Average wait in 2023?")
+    assert ans.status == "needs_review"

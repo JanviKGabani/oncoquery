@@ -204,6 +204,7 @@ def review_reasons(
             f"The query combines {len(tables)} tables (more than {table_threshold}), "
             "so joins are more likely to be wrong."
         )
-    if result is not None and result.empty:
-        reasons.append("The query returned no rows.")
+    if result is not None and (result.empty or result.isna().all(axis=None)):
+        # An aggregate over zero rows returns one row of NULLs, which is just as empty.
+        reasons.append("The query returned no data.")
     return reasons

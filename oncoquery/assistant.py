@@ -161,7 +161,8 @@ class Assistant:
             unknown_business_terms=unknown_terms(ans.business_terms, self.semantic.known_terms()),
         )
         ans.status = "needs_review" if ans.review_reasons else "answered"
-        if self.phrase and ans.result is not None and not ans.result.empty:
+        has_data = ans.result is not None and not ans.result.isna().all(axis=None)
+        if self.phrase and has_data and not ans.result.empty:
             ans.answer = phrase_answer(
                 ans.question,
                 ans.sql,
@@ -171,8 +172,8 @@ class Assistant:
                 usage=ans.usage,
                 model=self.model,
             )
-        elif ans.result is not None and ans.result.empty:
-            ans.answer = "The query ran but returned no rows."
+        elif not has_data or ans.result.empty:
+            ans.answer = "The query ran but returned no data."
 
 
 def main() -> None:

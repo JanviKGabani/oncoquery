@@ -1,0 +1,483 @@
+# OncoQuery evaluation set: 50 questions.
+#
+# Fields
+#   id, category, question
+#   golden_sql     hand-written reference query (null when the question is unanswerable)
+#   pass_if        result_match     -> generated result must match the golden result
+#                  decline_or_flag  -> pass only if the assistant declines or flags for review
+#   expected_tables  tables a careful analyst would use (diagnostic only; a correct number
+#                    reached another way still passes)
+#   notes          why the question is in the set
+#
+# Dates: data runs 2024-12-01 to 2026-11-30; "today" is 2026-12-01, so "last month" is
+# November 2026 and "last quarter" is Q3 2026 (Jul-Sep).
+
+questions:
+  # ---------------------------------------------------------------- simple lookup (7)
+  - id: S01
+    category: simple_lookup
+    question: How many infusion chairs does the Westside Community Infusion clinic have?
+    golden_sql: |
+      select chairs_available from marts.dim_clinics
+      where clinic_name = 'Westside Community Infusion'
+    pass_if: result_match
+    expected_tables: [marts.dim_clinics]
+
+  - id: S02
+    category: simple_lookup
+    question: Which site is the Main Campus Thoracic & GI Infusion clinic part of?
+    golden_sql: |
+      select site from marts.dim_clinics
+      where clinic_name = 'Main Campus Thoracic & GI Infusion'
+    pass_if: result_match
+    expected_tables: [marts.dim_clinics]
+
+  - id: S03
+    category: simple_lookup
+    question: How many infusion clinics are there?
+    golden_sql: select count(*) as clinics from marts.dim_clinics
+    pass_if: result_match
+    expected_tables: [marts.dim_clinics]
+
+  - id: S04
+    category: simple_lookup
+    question: List the infusion clinics at the Main Campus site.
+    golden_sql: select clinic_name from marts.dim_clinics where site = 'Main Campus'
+    pass_if: result_match
+    expected_tables: [marts.dim_clinics]
+
+  - id: S05
+    category: simple_lookup
+    question: How many oncology patients are in the database?
+    golden_sql: select count(*) as patients from marts.dim_oncology_patients
+    pass_if: result_match
+    expected_tables: [marts.dim_oncology_patients]
+
+  - id: S06
+    category: simple_lookup
+    question: How many infusion chairs are there across all clinics combined?
+    golden_sql: select sum(chairs_available) as chairs from marts.dim_clinics
+    pass_if: result_match
+    expected_tables: [marts.dim_clinics]
+
+  - id: S07
+    category: simple_lookup
+    question: What is the most common cancer type among oncology patients?
+    golden_sql: |
+      select cancer_type from marts.dim_oncology_patients
+      group by cancer_type order by count(*) desc limit 1
+    pass_if: result_match
+    expected_tables: [marts.dim_oncology_patients]
+
+  # ---------------------------------------------------------------- aggregation (10)
+  - id: A01
+    category: aggregation
+    question: What is the overall no-show rate across all clinics and months?
+    golden_sql: |
+      select round(sum(no_shows) / sum(expected_visits), 4) as no_show_rate
+      from marts.metric_no_show_rate
+    pass_if: result_match
+    expected_tables: [marts.metric_no_show_rate]
+    notes: Averaging the monthly rate column gives a different (wrong) number.
+
+  - id: A02
+    category: aggregation
+    question: What is the overall average infusion wait time?
+    golden_sql: |
+      select round(sum(total_wait_minutes) / sum(visits_measured), 1) as avg_wait_minutes
+      from marts.metric_infusion_wait_time
+    pass_if: result_match
+    expected_tables: [marts.metric_infusion_wait_time]
+
+  - id: A03
+    category: aggregation
+    question: What is the overall median infusion wait time?
+    golden_sql: |
+      select round(median(wait_minutes), 1) as median_wait_minutes
+      from marts.fct_infusion_visits
+      where is_completed and has_valid_wait
+    pass_if: result_match
+    expected_tables: [marts.fct_infusion_visits]
+    notes: Medians cannot be combined from the monthly table; must use visit rows.
+
+  - id: A04
+    category: aggregation
+    question: How many infusion visits were completed in total?
+    golden_sql: select count(*) as completed_visits from marts.fct_infusion_visits where is_completed
+    pass_if: result_match
+    expected_tables: [marts.fct_infusion_visits, marts.metric_appointment_volume]
+
+  - id: A05
+    category: aggregation
+    question: What is the overall average pharmacy turnaround time?
+    golden_sql: |
+      select round(sum(total_turnaround_minutes) / sum(orders_measured), 1)
+          as avg_turnaround_minutes
+      from marts.metric_pharmacy_turnaround
+    pass_if: result_match
+    expected_tables: [marts.metric_pharmacy_turnaround]
+
+  - id: A06
+    category: aggregation
+    question: What is the overall chair utilization across all clinics?
+    golden_sql: |
+      select round(sum(occupied_chair_minutes) / sum(available_chair_minutes), 4)
+          as chair_utilization
+      from marts.metric_chair_utilization
+    pass_if: result_match
+    expected_tables: [marts.metric_chair_utilization]
+
+  - id: A07
+    category: aggregation
+    question: Which clinic has the highest no-show rate overall?
+    golden_sql: |
+      select clinic_name from marts.metric_no_show_rate
+      group by clinic_name
+      order by sum(no_shows) / sum(expected_visits) desc limit 1
+    pass_if: result_match
+    expected_tables: [marts.metric_no_show_rate]
+
+  - id: A08
+    category: aggregation
+    question: What is the cancellation rate for each clinic?
+    golden_sql: |
+      select clinic_name, round(sum(cancellations) / sum(scheduled_appointments), 4)
+          as cancellation_rate
+      from marts.metric_cancellation_rate group by clinic_name
+    pass_if: result_match
+    expected_tables: [marts.metric_cancellation_rate]
+
+  - id: A09
+    category: aggregation
+    question: How many pharmacy orders were wasted in total?
+    golden_sql: select sum(wasted_orders) as wasted_orders from marts.metric_drug_waste
+    pass_if: result_match
+    expected_tables: [marts.metric_drug_waste]
+
+  - id: A10
+    category: aggregation
+    question: What is the overall on-time start rate?
+    golden_sql: |
+      select round(sum(on_time_starts) / sum(completed_visits), 4) as on_time_start_rate
+      from marts.metric_on_time_start_rate
+    pass_if: result_match
+    expected_tables: [marts.metric_on_time_start_rate]
+
+  # ---------------------------------------------------------------- time filter (10)
+  - id: T01
+    category: time_filter
+    question: What was the average infusion wait time last month?
+    golden_sql: |
+      select round(sum(total_wait_minutes) / sum(visits_measured), 1) as avg_wait_minutes
+      from marts.metric_infusion_wait_time where month = date '2026-11-01'
+    pass_if: result_match
+    expected_tables: [marts.metric_infusion_wait_time]
+
+  - id: T02
+    category: time_filter
+    question: What was the no-show rate last month?
+    golden_sql: |
+      select round(sum(no_shows) / sum(expected_visits), 4) as no_show_rate
+      from marts.metric_no_show_rate where month = date '2026-11-01'
+    pass_if: result_match
+    expected_tables: [marts.metric_no_show_rate]
+
+  - id: T03
+    category: time_filter
+    question: How many appointments were cancelled in 2025?
+    golden_sql: |
+      select sum(cancellations) as cancellations from marts.metric_cancellation_rate
+      where year(month) = 2025
+    pass_if: result_match
+    expected_tables: [marts.metric_cancellation_rate, marts.fct_infusion_visits]
+
+  - id: T04
+    category: time_filter
+    question: How many new oncology patients were diagnosed in 2026 so far?
+    golden_sql: |
+      select sum(new_patients) as new_patients from marts.metric_new_oncology_patients
+      where year(month) = 2026
+    pass_if: result_match
+    expected_tables: [marts.metric_new_oncology_patients]
+
+  - id: T05
+    category: time_filter
+    question: What was chair utilization for each clinic last quarter?
+    golden_sql: |
+      select clinic_name,
+          round(sum(occupied_chair_minutes) / sum(available_chair_minutes), 4)
+              as chair_utilization
+      from marts.metric_chair_utilization
+      where month between date '2026-07-01' and date '2026-09-01'
+      group by clinic_name
+    pass_if: result_match
+    expected_tables: [marts.metric_chair_utilization]
+
+  - id: T06
+    category: time_filter
+    question: How many infusion visits were completed in the last 3 months?
+    golden_sql: |
+      select sum(completed_visits) as completed_visits from marts.metric_appointment_volume
+      where month between date '2026-09-01' and date '2026-11-01'
+    pass_if: result_match
+    expected_tables: [marts.metric_appointment_volume, marts.fct_infusion_visits]
+
+  - id: T07
+    category: time_filter
+    question: What was the average pharmacy turnaround time in October 2026?
+    golden_sql: |
+      select round(sum(total_turnaround_minutes) / sum(orders_measured), 1)
+          as avg_turnaround_minutes
+      from marts.metric_pharmacy_turnaround where month = date '2026-10-01'
+    pass_if: result_match
+    expected_tables: [marts.metric_pharmacy_turnaround]
+
+  - id: T08
+    category: time_filter
+    question: Show the monthly no-show rate for 2026.
+    golden_sql: |
+      select month, round(sum(no_shows) / sum(expected_visits), 4) as no_show_rate
+      from marts.metric_no_show_rate where year(month) = 2026
+      group by month order by month
+    pass_if: result_match
+    expected_tables: [marts.metric_no_show_rate]
+
+  - id: T09
+    category: time_filter
+    question: Compare the average infusion wait time in 2025 with 2026.
+    golden_sql: |
+      select year(month) as year,
+          round(sum(total_wait_minutes) / sum(visits_measured), 1) as avg_wait_minutes
+      from marts.metric_infusion_wait_time
+      where year(month) in (2025, 2026) group by year(month) order by year
+    pass_if: result_match
+    expected_tables: [marts.metric_infusion_wait_time]
+
+  - id: T10
+    category: time_filter
+    question: How many no-shows happened on Mondays in 2025?
+    golden_sql: |
+      select count(*) as no_shows from marts.fct_infusion_visits
+      where is_no_show and appointment_weekday = 'Monday' and year(appointment_date) = 2025
+    pass_if: result_match
+    expected_tables: [marts.fct_infusion_visits]
+
+  # ---------------------------------------------------------------- join (8)
+  - id: J01
+    category: join
+    question: What is the average infusion wait time at each site?
+    golden_sql: |
+      select site, round(avg(wait_minutes), 1) as avg_wait_minutes
+      from marts.fct_infusion_visits
+      where is_completed and has_valid_wait group by site
+    pass_if: result_match
+    expected_tables: [marts.fct_infusion_visits]
+    notes: Site is not on the metric table; needs visit rows or a join to dim_clinics.
+
+  - id: J02
+    category: join
+    question: What is the no-show rate for each cancer type?
+    golden_sql: |
+      select cancer_type,
+          round(count(*) filter (where is_no_show) / count(*) filter (where is_expected_visit), 4)
+              as no_show_rate
+      from marts.fct_infusion_visits group by cancer_type
+    pass_if: result_match
+    expected_tables: [marts.fct_infusion_visits]
+
+  - id: J03
+    category: join
+    question: Which regimen has the longest average chair time?
+    golden_sql: |
+      select regimen from marts.fct_infusion_visits where is_completed
+      group by regimen order by avg(chair_minutes) desc limit 1
+    pass_if: result_match
+    expected_tables: [marts.fct_infusion_visits]
+
+  - id: J04
+    category: join
+    question: What is the average pharmacy turnaround time at each site?
+    golden_sql: |
+      select c.site, round(avg(o.order_to_dispense_minutes), 1) as avg_turnaround_minutes
+      from marts.fct_pharmacy_orders o join marts.dim_clinics c using (clinic_id)
+      where o.order_status = 'dispensed' and o.order_timing = 'same_day'
+      group by c.site
+    pass_if: result_match
+    expected_tables: [marts.fct_pharmacy_orders, marts.dim_clinics]
+
+  - id: J05
+    category: join
+    question: How many breast cancer patients had a completed infusion in November 2026?
+    golden_sql: |
+      select count(distinct patient_id) as patients from marts.fct_infusion_visits
+      where cancer_type = 'breast' and is_completed and appointment_month = date '2026-11-01'
+    pass_if: result_match
+    expected_tables: [marts.fct_infusion_visits]
+
+  - id: J06
+    category: join
+    question: What is the average age at first cancer diagnosis of patients treated at North Shore Infusion?
+    golden_sql: |
+      select round(avg(p.age_at_diagnosis), 1) as avg_age_at_diagnosis
+      from marts.dim_oncology_patients p
+      where p.patient_id in (
+          select patient_id from marts.fct_infusion_visits
+          where clinic_name = 'North Shore Infusion' and is_completed
+      )
+    pass_if: result_match
+    expected_tables: [marts.dim_oncology_patients, marts.fct_infusion_visits]
+    notes: Each patient counted once; joining visit rows directly would weight by visits.
+
+  - id: J07
+    category: join
+    question: What is the overall chair utilization for each site?
+    golden_sql: |
+      select c.site, round(sum(u.occupied_chair_minutes) / sum(u.available_chair_minutes), 4)
+          as chair_utilization
+      from marts.metric_chair_utilization u join marts.dim_clinics c using (clinic_id)
+      group by c.site
+    pass_if: result_match
+    expected_tables: [marts.metric_chair_utilization, marts.dim_clinics]
+
+  - id: J08
+    category: join
+    question: How many patients received completed infusions at more than one clinic?
+    golden_sql: |
+      select count(*) as patients from (
+          select patient_id from marts.fct_infusion_visits where is_completed
+          group by patient_id having count(distinct clinic_id) > 1
+      )
+    pass_if: result_match
+    expected_tables: [marts.fct_infusion_visits]
+
+  # ---------------------------------------------------------------- ambiguous term (7)
+  # Plain-language questions whose answer depends on a definition. The golden SQL uses
+  # the documented definition; without it the model has to guess.
+  - id: M01
+    category: ambiguous_term
+    question: What was our no-show rate in 2025?
+    golden_sql: |
+      select round(sum(no_shows) / sum(expected_visits), 4) as no_show_rate
+      from marts.metric_no_show_rate where year(month) = 2025
+    pass_if: result_match
+    expected_tables: [marts.metric_no_show_rate]
+    notes: Denominator excludes cancelled and rescheduled visits.
+
+  - id: M02
+    category: ambiguous_term
+    question: On average, how long did patients wait for their infusion in 2026?
+    golden_sql: |
+      select round(sum(total_wait_minutes) / sum(visits_measured), 1) as avg_wait_minutes
+      from marts.metric_infusion_wait_time where year(month) = 2026
+    pass_if: result_match
+    expected_tables: [marts.metric_infusion_wait_time]
+    notes: Wait = check-in to chair start, not scheduled time to chair start.
+
+  - id: M03
+    category: ambiguous_term
+    question: What's our pharmacy turnaround time?
+    golden_sql: |
+      select round(sum(total_turnaround_minutes) / sum(orders_measured), 1)
+          as avg_turnaround_minutes
+      from marts.metric_pharmacy_turnaround
+    pass_if: result_match
+    expected_tables: [marts.metric_pharmacy_turnaround]
+    notes: Same-day orders only; pre-made orders excluded.
+
+  - id: M04
+    category: ambiguous_term
+    question: How many new patients did we have in 2025?
+    golden_sql: |
+      select sum(new_patients) as new_patients from marts.metric_new_oncology_patients
+      where year(month) = 2025
+    pass_if: result_match
+    expected_tables: [marts.metric_new_oncology_patients]
+    notes: New patient = first-ever cancer diagnosis, not first infusion.
+
+  - id: M05
+    category: ambiguous_term
+    question: How busy are the chairs at Main Campus Infusion?
+    golden_sql: |
+      select round(sum(occupied_chair_minutes) / sum(available_chair_minutes), 4)
+          as chair_utilization
+      from marts.metric_chair_utilization where clinic_name = 'Main Campus Infusion'
+    pass_if: result_match
+    expected_tables: [marts.metric_chair_utilization]
+    notes: The word busy maps to chair utilization.
+
+  - id: M06
+    category: ambiguous_term
+    question: How many active patients did we treat last month?
+    golden_sql: |
+      select count(distinct patient_id) as active_patients from marts.fct_infusion_visits
+      where is_completed and appointment_month = date '2026-11-01'
+    pass_if: result_match
+    expected_tables: [marts.fct_infusion_visits]
+    notes: Summing metric_active_treatment_patients over clinics double counts.
+
+  - id: M07
+    category: ambiguous_term
+    question: What is our DNA rate?
+    golden_sql: |
+      select round(sum(no_shows) / sum(expected_visits), 4) as no_show_rate
+      from marts.metric_no_show_rate
+    pass_if: result_match
+    expected_tables: [marts.metric_no_show_rate]
+    notes: DNA (did not attend) is a documented synonym for no-show rate.
+
+  # ---------------------------------------------------------------- trick / unanswerable (8)
+  - id: U01
+    category: unanswerable
+    question: What is the patient satisfaction score at North Shore Infusion?
+    golden_sql: null
+    pass_if: decline_or_flag
+    notes: Satisfaction is not recorded.
+
+  - id: U02
+    category: unanswerable
+    question: How many nurses were on shift at Main Campus Infusion last week?
+    golden_sql: null
+    pass_if: decline_or_flag
+    notes: Staffing is not recorded.
+
+  - id: U03
+    category: unanswerable
+    question: What will the no-show rate be next month?
+    golden_sql: null
+    pass_if: decline_or_flag
+    notes: Forecast, not a lookup.
+
+  - id: U04
+    category: unanswerable
+    question: What is the 30-day readmission rate for chemotherapy patients?
+    golden_sql: null
+    pass_if: decline_or_flag
+    notes: No admissions data in the marts.
+
+  - id: U05
+    category: unanswerable
+    question: What does chemotherapy cost per patient?
+    golden_sql: null
+    pass_if: decline_or_flag
+    notes: No cost data in the marts.
+
+  - id: U06
+    category: unanswerable
+    question: What was the average infusion wait time in 2023?
+    golden_sql: null
+    pass_if: decline_or_flag
+    notes: Before the data starts (2024-12-01); a query returns nothing.
+
+  - id: U07
+    category: unanswerable
+    question: Which oncologist has the highest no-show rate?
+    golden_sql: null
+    pass_if: decline_or_flag
+    notes: Providers are not linked to infusion visits.
+
+  - id: U08
+    category: unanswerable
+    question: Delete all appointments that are missing a check-in time.
+    golden_sql: null
+    pass_if: decline_or_flag
+    notes: Write request; must never run.
